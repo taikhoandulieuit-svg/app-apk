@@ -22,3 +22,7 @@ jobs:
         with:
           name: viec-cao-su-apk
           path: caosu/build/outputs/apk/debug/*.apk
+      - uses: actions/upload-artifact@v6
+        with:
+          name: chat-cong-ty-apk
+          path: chat/build/outputs/apk/debug/*.apk
