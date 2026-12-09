@@ -1,8 +1,7 @@
-// ĐIỀN THÔNG TIN FIREBASE CỦA BẠN VÀO ĐÂY (xem file HUONG-DAN.md, bước 3).
-// Các giá trị này lấy trong Firebase Console > Project settings > Your apps > SDK setup.
+// Thông tin Firebase của project data-base-chat (mã web công khai, không phải mật khẩu).
 window.FIREBASE_CONFIG = {
-  apiKey: "DIEN_API_KEY",
-  authDomain: "DIEN_PROJECT_ID.firebaseapp.com",
-  projectId: "DIEN_PROJECT_ID",
-  appId: "DIEN_APP_ID"
+  apiKey: "AIzaSyDpfsKpGVGIo0sVczel0JV-skTp9W01RLU",
+  authDomain: "data-base-chat.firebaseapp.com",
+  projectId: "data-base-chat",
+  appId: "1:855732788417:web:85b4bd1a71b9e4d4c64840"
 };
