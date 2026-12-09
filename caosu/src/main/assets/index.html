@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Việc Cao Su</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:system-ui,Roboto,sans-serif;background:#f2f5f1;color:#1c2620;font-size:16px;padding-bottom:76px}
+header{background:#1b5e3a;color:#fff;padding:12px 14px;position:sticky;top:0;z-index:2}
+header h1{margin:0 0 8px;font-size:19px}
+.datebar{display:flex;gap:8px}
+.datebar button{width:48px;background:#ffffff26;color:#fff;border:0;border-radius:10px;font-size:20px}
+.datebar input{flex:1;min-width:0;border:0;border-radius:10px;padding:8px;font-size:16px;text-align:center;background:#fff;color:#1c2620}
+main{padding:12px;max-width:620px;margin:auto}
+.card{background:#fff;border-radius:14px;padding:14px;margin-bottom:12px;box-shadow:0 1px 3px #0001}
+.card h2{margin:0 0 10px;font-size:16px;color:#1b5e3a}
+.row{display:flex;gap:8px;margin-bottom:8px;align-items:center}
+.row>*{flex:1;min-width:0}
+input,select,textarea{font:inherit;width:100%;padding:10px;border:1px solid #c9d3cb;border-radius:10px;background:#fff;color:inherit}
+label{display:block;font-size:13px;color:#59665e;margin-bottom:3px}
+button{font:inherit;cursor:pointer}
+.btn{background:#1b5e3a;color:#fff;border:0;border-radius:10px;padding:11px;font-weight:600}
+.btn.alt{background:#e4eee6;color:#1b5e3a}
+.btn.fit{flex:0 0 auto;padding:11px 16px}
+.item{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid #edf0ed}
+.item input[type=checkbox]{width:24px;height:24px;flex:0 0 auto;accent-color:#1b5e3a}
+.item .grow{flex:1;min-width:0;overflow-wrap:anywhere}
+.item.done .grow{text-decoration:line-through;color:#8a958d}
+.del{border:0;background:none;color:#a8453c;font-size:20px;padding:4px 8px}
+.muted{color:#69766e;font-size:14px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.stat{background:#f2f7f3;border-radius:10px;padding:10px}
+.stat b{display:block;font-size:21px;color:#1b5e3a}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#fff;border-top:1px solid #dde3de}
+nav button{flex:1;border:0;background:none;padding:12px 4px;color:#69766e;font-size:14px}
+nav button.on{color:#1b5e3a;font-weight:700;box-shadow:inset 0 3px #1b5e3a}
+.hide{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <h1>🌳 Việc Cao Su</h1>
+  <div class="datebar">
+    <button id="prev" aria-label="Ngày trước">‹</button>
+    <input type="date" id="date">
+    <button id="next" aria-label="Ngày sau">›</button>
+  </div>
+</header>
+
+<main>
+<section id="tab-work">
+  <div class="card">
+    <h2>Chấm công</h2>
+    <div class="row">
+      <div><label for="tin">Giờ vào</label><input type="time" id="tin"></div>
+      <div><label for="tout">Giờ ra</label><input type="time" id="tout"></div>
+      <div><label for="cong">Công</label>
+        <select id="cong"><option value="">Chưa chấm</option><option value="1">1 công</option><option value="0.5">Nửa công</option><option value="0">Nghỉ</option></select></div>
+    </div>
+    <div class="row"><button class="btn" id="goIn">Vào ca ngay</button><button class="btn alt" id="goOut">Tan ca ngay</button></div>
+    <div class="muted" id="hours"></div>
+  </div>
+  <div class="card">
+    <h2>Công việc <span id="count" class="muted"></span></h2>
+    <div class="row"><input id="newTask" placeholder="Thêm việc cần làm..."><button class="btn fit" id="addTask">Thêm</button></div>
+    <div id="tasks"></div>
+    <div class="row" style="margin-top:10px">
+      <select id="template">
+        <option value="">Việc mẫu…</option>
+        <option value="vuon">Vườn cây (cạo mủ)</option>
+        <option value="xuong">Nhà máy chế biến</option>
+      </select>
+      <button class="btn alt" id="carry">Lấy việc còn dở</button>
+    </div>
+  </div>
+  <div class="card">
+    <h2>Ghi chú / sự cố</h2>
+    <textarea id="note" rows="3" placeholder="Thời tiết, máy hỏng, cây bệnh..."></textarea>
+  </div>
+</section>
+
+<section id="tab-latex" class="hide">
+  <div class="card">
+    <h2>Nhập sản lượng mủ</h2>
+    <div class="row">
+      <div><label for="lot">Lô / tổ / ca</label><input id="lot" placeholder="vd: Lô 5"></div>
+      <div><label for="kind">Loại mủ</label><select id="kind"><option>Mủ nước</option><option>Mủ chén</option><option>Mủ tạp</option></select></div>
+    </div>
+    <div class="row">
+      <div><label for="kg">Khối lượng tươi (kg)</label><input id="kg" inputmode="decimal" placeholder="vd: 125,5"></div>
+      <div><label for="drc">DRC / hàm lượng khô (%)</label><input id="drc" inputmode="decimal" placeholder="vd: 32"></div>
+    </div>
+    <div class="row"><div class="muted" id="preview"></div><button class="btn fit" id="addLatex">Lưu</button></div>
+  </div>
+  <div class="card"><h2>Đã nhập trong ngày</h2><div id="latex"></div></div>
+</section>
+
+<section id="tab-report" class="hide">
+  <div class="card">
+    <h2>Người làm</h2>
+    <div class="row"><input id="who" placeholder="Họ tên"><input id="team" placeholder="Tổ / bộ phận"></div>
+  </div>
+  <div class="card">
+    <h2 id="monthTitle"></h2>
+    <div class="stats" id="stats"></div>
+    <div id="days" style="margin-top:8px"></div>
+  </div>
+  <div class="card">
+    <h2>Gửi báo cáo (Zalo, tin nhắn…)</h2>
+    <div class="row"><button class="btn" id="shareDay">Báo cáo ngày</button><button class="btn" id="shareMonth">Báo cáo tháng</button></div>
+  </div>
+  <div class="card">
+    <h2>Sao lưu dữ liệu</h2>
+    <p class="muted">Nên sao lưu trước khi gỡ hoặc cài lại app.</p>
+    <div class="row"><button class="btn alt" id="backup">Sao lưu ra tệp</button><button class="btn alt" id="restore">Khôi phục</button></div>
+    <input type="file" id="file" class="hide">
+  </div>
+</section>
+</main>
+
+<nav>
+  <button data-tab="work" class="on">📋 Công việc</button>
+  <button data-tab="latex">🥛 Sản lượng</button>
+  <button data-tab="report">📊 Báo cáo</button>
+</nav>
+
+<script>
+const $ = id => document.getElementById(id);
+const native = window.Android;
+const TEMPLATES = {
+  vuon: ["Mang đồ bảo hộ, kiểm tra dao cạo", "Cạo mủ phần cây được giao", "Đặt chén, máng hứng mủ", "Trút mủ", "Giao mủ tại điểm thu", "Rửa thùng, vệ sinh dụng cụ"],
+  xuong: ["Họp đầu ca, mang đồ bảo hộ", "Tiếp nhận, cân mủ", "Lấy mẫu đo DRC", "Đánh đông mủ", "Cán, tạo tờ / cốm", "Sấy, theo dõi nhiệt độ lò", "Ép bành, đóng gói", "Vệ sinh xưởng, bàn giao ca"]
+};
+
+function readStore() {
+  try { return native ? native.load() : localStorage.getItem("caosu"); } catch (e) { return ""; }
+}
+function parseData(text) {
+  const d = JSON.parse(text);
+  const obj = v => v && typeof v === "object" && !Array.isArray(v);
+  if (!obj(d) || !obj(d.days)) throw new Error("bad");
+  for (const [k, day] of Object.entries(d.days)) {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(k) || !obj(day) || !Array.isArray(day.tasks) || !Array.isArray(day.latex)) throw new Error("bad");
+  }
+  return { who: String(d.who || ""), team: String(d.team || ""), days: d.days };
+}
+let data = { who: "", team: "", days: {} };
+try { const t = readStore(); if (t) data = parseData(t); } catch (e) {}
+
+function save() {
+  const text = JSON.stringify(data);
+  try { native ? native.save(text) : localStorage.setItem("caosu", text); } catch (e) {}
+}
+
+const pad = n => String(n).padStart(2, "0");
+const iso = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const vn = s => s.split("-").reverse().join("/");
+const fmt = n => n.toLocaleString("vi-VN", { maximumFractionDigits: 2 });
+let current = iso(new Date());
+
+const blank = () => ({ tin: "", tout: "", cong: "", note: "", tasks: [], latex: [] });
+const view = (k = current) => data.days[k] || blank();
+const edit = () => data.days[current] || (data.days[current] = blank());
+
+// Chấp nhận dấu phẩy hoặc chấm làm dấu thập phân
+function num(s) {
+  s = s.trim().replace(",", ".");
+  return /^\d+(\.\d+)?$/.test(s) ? Number(s) : NaN;
+}
+const dry = e => e.kg * e.drc / 100;
+// Ca qua đêm: giờ ra nhỏ hơn giờ vào thì cộng 24 giờ
+function minutes(day) {
+  if (!day.tin || !day.tout) return 0;
+  const m = t => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
+  return (m(day.tout) - m(day.tin) + 1440) % 1440;
+}
+const hm = m => `${Math.floor(m / 60)} giờ ${pad(m % 60)} phút`;
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+function delButton(list, i, what) {
+  const b = el("button", "del", "✕");
+  b.setAttribute("aria-label", "Xóa");
+  b.onclick = () => { if (confirm(`Xóa ${what}?`)) { list.splice(i, 1); save(); render(); } };
+  return b;
+}
+
+function monthStats() {
+  const month = current.slice(0, 7);
+  const s = { cong: 0, mins: 0, done: 0, total: 0, kg: 0, dry: 0, rows: [] };
+  Object.keys(data.days).filter(k => k.startsWith(month)).sort().forEach(k => {
+    const d = data.days[k];
+    const r = { date: k, cong: Number(d.cong) || 0, mins: minutes(d), done: d.tasks.filter(t => t.done).length,
+      total: d.tasks.length, kg: 0, dry: 0 };
+    d.latex.forEach(e => { r.kg += e.kg; r.dry += dry(e); });
+    if (!d.tin && !d.tout && d.cong === "" && !d.tasks.length && !d.latex.length && !d.note) return;
+    ["cong", "mins", "done", "total", "kg", "dry"].forEach(f => s[f] += r[f]);
+    s.rows.push(r);
+  });
+  return s;
+}
+
+function render() {
+  const d = view();
+  $("date").value = current;
+  $("tin").value = d.tin;
+  $("tout").value = d.tout;
+  $("cong").value = d.cong;
+  $("note").value = d.note;
+  $("hours").textContent = minutes(d) ? "Thời gian trong ca: " + hm(minutes(d)) : "";
+  $("count").textContent = d.tasks.length ? `(xong ${d.tasks.filter(t => t.done).length}/${d.tasks.length})` : "";
+
+  $("tasks").replaceChildren(...d.tasks.map((t, i) => {
+    const row = el("div", "item" + (t.done ? " done" : ""));
+    const box = el("input"); box.type = "checkbox"; box.checked = t.done;
+    box.onchange = () => { t.done = box.checked; save(); render(); };
+    row.append(box, el("span", "grow", t.text), delButton(d.tasks, i, "việc này"));
+    return row;
+  }));
+  if (!d.tasks.length) $("tasks").append(el("div", "muted", "Chưa có việc nào."));
+
+  $("latex").replaceChildren(...d.latex.map((e, i) => {
+    const row = el("div", "item");
+    const info = el("div", "grow");
+    info.append(el("div", "", `${e.lot || "(không ghi lô)"} · ${e.kind}`),
+      el("div", "muted", `${fmt(e.kg)} kg × ${fmt(e.drc)}% = ${fmt(dry(e))} kg khô`));
+    row.append(info, delButton(d.latex, i, "dòng sản lượng này"));
+    return row;
+  }));
+  if (!d.latex.length) $("latex").append(el("div", "muted", "Chưa nhập sản lượng."));
+
+  const s = monthStats();
+  $("monthTitle").textContent = `Tổng hợp tháng ${current.slice(5, 7)}/${current.slice(0, 4)}`;
+  $("stats").replaceChildren(...[
+    ["Số công", fmt(s.cong)], ["Việc đã xong", `${s.done}/${s.total}`],
+    ["Mủ tươi (kg)", fmt(s.kg)], ["Quy khô (kg)", fmt(s.dry)]
+  ].map(([label, value]) => {
+    const box = el("div", "stat", label); box.append(el("b", "", value)); return box;
+  }));
+  $("days").replaceChildren(...s.rows.map(r => {
+    const row = el("div", "item");
+    row.append(el("span", "grow", vn(r.date)),
+      el("span", "muted", `${fmt(r.cong)} công · ${r.done}/${r.total} việc · ${fmt(r.dry)} kg khô`));
+    row.onclick = () => { current = r.date; render(); showTab("work"); };
+    return row;
+  }));
+  $("who").value = data.who;
+  $("team").value = data.team;
+}
+
+const header = () => [data.who && "Họ tên: " + data.who, data.team && "Tổ/bộ phận: " + data.team].filter(Boolean);
+
+function dayReport() {
+  const d = view();
+  const lines = [`BÁO CÁO NGÀY ${vn(current)}`, ...header(),
+    `Chấm công: ${d.cong === "" ? "chưa chấm" : fmt(Number(d.cong)) + " công"} (vào ${d.tin || "--"}, ra ${d.tout || "--"})`];
+  if (d.tasks.length) lines.push("", "Công việc:", ...d.tasks.map(t => (t.done ? "✔ " : "✘ ") + t.text));
+  if (d.latex.length) {
+    lines.push("", "Sản lượng mủ:", ...d.latex.map(e =>
+      `- ${e.lot ? e.lot + ", " : ""}${e.kind}: ${fmt(e.kg)} kg, DRC ${fmt(e.drc)}%, khô ${fmt(dry(e))} kg`));
+    lines.push(`Tổng khô: ${fmt(d.latex.reduce((a, e) => a + dry(e), 0))} kg`);
+  }
+  if (d.note.trim()) lines.push("", "Ghi chú: " + d.note.trim());
+  return lines.join("\n");
+}
+function monthReport() {
+  const s = monthStats();
+  return [`BÁO CÁO THÁNG ${current.slice(5, 7)}/${current.slice(0, 4)}`, ...header(),
+    `Số công: ${fmt(s.cong)}`, `Tổng giờ trong ca: ${hm(s.mins)}`, `Việc đã xong: ${s.done}/${s.total}`,
+    `Mủ tươi: ${fmt(s.kg)} kg`, `Quy khô: ${fmt(s.dry)} kg`, "",
+    ...s.rows.map(r => `${vn(r.date)}: ${fmt(r.cong)} công, ${r.done}/${r.total} việc, ${fmt(r.dry)} kg khô`)].join("\n");
+}
+function share(text) {
+  if (native) native.share(text);
+  else if (navigator.share) navigator.share({ text }).catch(() => {});
+  else alert(text);
+}
+
+function showTab(name) {
+  ["work", "latex", "report"].forEach(t => $("tab-" + t).classList.toggle("hide", t !== name));
+  document.querySelectorAll("nav button").forEach(b => b.classList.toggle("on", b.dataset.tab === name));
+  scrollTo(0, 0);
+}
+document.querySelectorAll("nav button").forEach(b => b.onclick = () => showTab(b.dataset.tab));
+
+function shift(n) {
+  const [y, m, d] = current.split("-").map(Number);
+  current = iso(new Date(y, m - 1, d + n));
+  render();
+}
+$("prev").onclick = () => shift(-1);
+$("next").onclick = () => shift(1);
+$("date").onchange = e => { if (e.target.value) current = e.target.value; render(); };
+
+["tin", "tout", "cong"].forEach(f => $(f).onchange = e => { edit()[f] = e.target.value; save(); render(); });
+$("note").oninput = e => { edit().note = e.target.value; save(); };
+["who", "team"].forEach(f => $(f).oninput = e => { data[f] = e.target.value; save(); });
+
+function stamp(field) {
+  const d = edit();
+  if (d[field] && !confirm("Đã có giờ, ghi đè bằng giờ hiện tại?")) return;
+  const now = new Date();
+  d[field] = `${pad(now.getHours())}:${pad(now.getMinutes())}`;
+  if (d.cong === "") d.cong = "1";
+  save(); render();
+}
+$("goIn").onclick = () => { current = iso(new Date()); render(); stamp("tin"); };
+// Tan ca sau nửa đêm: ghi vào ngày hôm trước nếu ca đó còn mở
+$("goOut").onclick = () => {
+  const now = new Date();
+  const today = iso(now);
+  const y = iso(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1));
+  current = !view(today).tin && view(y).tin && !view(y).tout ? y : today;
+  render(); stamp("tout");
+};
+
+function addTask() {
+  const text = $("newTask").value.trim();
+  if (!text) return;
+  edit().tasks.push({ text, done: false });
+  $("newTask").value = "";
+  save(); render();
+}
+$("addTask").onclick = addTask;
+$("newTask").onkeydown = e => { if (e.key === "Enter") addTask(); };
+
+function addMissing(texts) {
+  const tasks = edit().tasks;
+  const have = new Set(tasks.map(t => t.text));
+  let added = 0;
+  texts.forEach(text => { if (!have.has(text)) { tasks.push({ text, done: false }); have.add(text); added++; } });
+  save(); render();
+  return added;
+}
+$("template").onchange = e => { if (TEMPLATES[e.target.value]) addMissing(TEMPLATES[e.target.value]); e.target.value = ""; };
+$("carry").onclick = () => {
+  const last = Object.keys(data.days).filter(k => k < current && data.days[k].tasks.length).sort().pop();
+  const open = last ? data.days[last].tasks.filter(t => !t.done).map(t => t.text) : [];
+  if (!open.length || !addMissing(open)) alert("Không có việc còn dở cần lấy.");
+};
+
+function preview() {
+  const kg = num($("kg").value), drc = num($("drc").value);
+  $("preview").textContent = kg > 0 && drc > 0 && drc <= 100 ? `${fmt(kg)} kg → ${fmt(kg * drc / 100)} kg khô` : "";
+}
+$("kg").oninput = $("drc").oninput = preview;
+$("addLatex").onclick = () => {
+  const kg = num($("kg").value), drc = num($("drc").value);
+  if (!(kg > 0) || !(drc > 0 && drc <= 100)) {
+    alert("Kiểm tra lại: khối lượng phải lớn hơn 0, DRC từ trên 0 đến 100. Không gõ dấu phân cách hàng nghìn.");
+    return;
+  }
+  edit().latex.push({ lot: $("lot").value.trim(), kind: $("kind").value, kg, drc });
+  $("kg").value = ""; $("drc").value = ""; preview();
+  save(); render();
+};
+
+$("shareDay").onclick = () => share(dayReport());
+$("shareMonth").onclick = () => share(monthReport());
+
+function applyRestore(text) {
+  let next;
+  try { next = parseData(text); } catch (e) { alert("Tệp sao lưu không hợp lệ."); return; }
+  if (!confirm("Thay toàn bộ dữ liệu hiện tại bằng bản sao lưu?")) return;
+  data = next; save(); render();
+  alert("Đã khôi phục.");
+}
+$("backup").onclick = () => {
+  const name = `caosu-saoluu-${iso(new Date())}.json`;
+  save();
+  if (native) return native.backup(name);
+  const a = el("a");
+  a.href = URL.createObjectURL(new Blob([JSON.stringify(data)], { type: "application/json" }));
+  a.download = name; a.click();
+};
+$("restore").onclick = () => native ? native.restore() : $("file").click();
+$("file").onchange = e => { const f = e.target.files[0]; if (f) f.text().then(applyRestore); e.target.value = ""; };
+
+render();
+</script>
+</body>
+</html>

@@ -18,3 +18,7 @@ jobs:
         with:
           name: app-apk
           path: app/build/outputs/apk/debug/*.apk
+      - uses: actions/upload-artifact@v6
+        with:
+          name: viec-cao-su-apk
+          path: caosu/build/outputs/apk/debug/*.apk
