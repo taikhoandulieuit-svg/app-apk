@@ -1,0 +1,53 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function profile() { return get(/databases/$(database)/documents/users/$(request.auth.uid)).data; }
+    function approved() {
+      return signedIn()
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && profile().approved == true;
+    }
+    function admin() { return approved() && profile().role == 'admin'; }
+
+    match /users/{uid} {
+      // Signed-in users read their own profile; approved members read the member list
+      allow read: if signedIn() && (request.auth.uid == uid || approved());
+      // Self-registration: always a regular member, not yet approved
+      allow create: if signedIn() && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['name', 'phone', 'role', 'approved', 'createdAt'])
+        && request.resource.data.role == 'member'
+        && request.resource.data.approved == false
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 2 && request.resource.data.name.size() <= 40;
+      // Only admins approve, lock or change roles of others, and only these two fields
+      allow update: if admin() && uid != request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['approved', 'role']);
+      allow delete: if false;
+    }
+
+    match /rooms/{rid} {
+      allow read: if approved();
+      allow create, update: if admin() && request.resource.data.keys().hasOnly(['name'])
+        && request.resource.data.name is string && request.resource.data.name.size() <= 40;
+      allow delete: if false;
+
+      match /messages/{mid} {
+        allow read: if approved();
+        allow create: if approved()
+          && request.resource.data.keys().hasOnly(['uid', 'name', 'text', 'image', 'ts'])
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.name == profile().name
+          && request.resource.data.text is string && request.resource.data.text.size() <= 2000
+          && request.resource.data.ts == request.time
+          && (!('image' in request.resource.data)
+              || (request.resource.data.image is string && request.resource.data.image.size() < 700000))
+          && (request.resource.data.text.size() > 0 || 'image' in request.resource.data);
+        // Delete own messages; admins delete any message
+        allow delete: if approved() && (resource.data.uid == request.auth.uid || admin());
+        allow update: if false;
+      }
+    }
+  }
+}
