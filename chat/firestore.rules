@@ -12,16 +12,16 @@ service cloud.firestore {
     function admin() { return approved() && profile().role == 'admin'; }
 
     match /users/{uid} {
-      // Ai đã đăng nhập đọc được hồ sơ của mình; thành viên đã duyệt đọc được danh sách
+      // Signed-in users read their own profile; approved members read the member list
       allow read: if signedIn() && (request.auth.uid == uid || approved());
-      // Tự đăng ký: luôn là thành viên thường và chưa được duyệt
+      // Self-registration: always a regular member, not yet approved
       allow create: if signedIn() && request.auth.uid == uid
         && request.resource.data.keys().hasOnly(['name', 'phone', 'role', 'approved', 'createdAt'])
         && request.resource.data.role == 'member'
         && request.resource.data.approved == false
         && request.resource.data.name is string
         && request.resource.data.name.size() >= 2 && request.resource.data.name.size() <= 40;
-      // Chỉ quản lý được duyệt/khóa/đổi quyền người khác, và chỉ sửa 2 trường này
+      // Only admins approve, lock or change roles of others, and only these two fields
       allow update: if admin() && uid != request.auth.uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['approved', 'role']);
       allow delete: if false;
@@ -44,7 +44,7 @@ service cloud.firestore {
           && (!('image' in request.resource.data)
               || (request.resource.data.image is string && request.resource.data.image.size() < 700000))
           && (request.resource.data.text.size() > 0 || 'image' in request.resource.data);
-        // Xóa tin của mình; quản lý xóa được mọi tin
+        // Delete own messages; admins delete any message
         allow delete: if approved() && (resource.data.uid == request.auth.uid || admin());
         allow update: if false;
       }
