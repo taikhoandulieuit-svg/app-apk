@@ -1,7 +1,7 @@
-// Thông tin Firebase của project data-base-chat (mã web công khai, không phải mật khẩu).
+// Thông tin Firebase của project chat-congty (mã web công khai, không phải mật khẩu).
 window.FIREBASE_CONFIG = {
-  apiKey: "AIzaSyDpfsKpGVGIo0sVczel0JV-skTp9W01RLU",
-  authDomain: "data-base-chat.firebaseapp.com",
-  projectId: "data-base-chat",
-  appId: "1:855732788417:web:85b4bd1a71b9e4d4c64840"
+  apiKey: "AIzaSyCK62W_y-Pz-jAaesPqdzfCv-l8wg38cPo",
+  authDomain: "chat-congty.firebaseapp.com",
+  projectId: "chat-congty",
+  appId: "1:594676408693:web:222b22d2b58e07029d733c"
 };
