@@ -1,5 +1,5 @@
 // Lưu sẵn khung app để mở nhanh và mở được cả khi mất mạng (dữ liệu chat vẫn cần mạng).
-const CACHE = "chat-congty-v1";
+const CACHE = "chat-congty-v2";
 const SHELL = ["./", "index.html", "app.js", "backend-firebase.js", "firebase-config.js",
   "manifest.webmanifest", "icon-192.png", "icon-512.png"];
 
@@ -19,4 +19,11 @@ self.addEventListener("fetch", e => {
     if (res.ok) { const copy = res.clone(); caches.open(CACHE).then(c => c.put(r, copy)); }
     return res;
   }).catch(() => caches.match(r).then(m => m || caches.match("index.html"))));
+});
+
+// Bấm vào thông báo thì đưa cửa sổ app lên trước (hoặc mở app nếu đã đóng)
+self.addEventListener("notificationclick", e => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: "window", includeUncontrolled: true })
+    .then(cs => cs.length ? cs[0].focus() : self.clients.openWindow("./")));
 });

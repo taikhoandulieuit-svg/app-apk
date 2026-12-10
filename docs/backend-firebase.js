@@ -45,9 +45,9 @@
     },
     createRoom: (name, id) => (id ? db.collection("rooms").doc(id).set({ name })
                                   : db.collection("rooms").add({ name })),
-    watchMessages(rid, cb) {
+    watchMessages(rid, cb, limit) {
       return db.collection("rooms").doc(rid).collection("messages")
-        .orderBy("ts", "desc").limit(100).onSnapshot(
+        .orderBy("ts", "desc").limit(limit || 100).onSnapshot(
           s => cb(s.docs.map(d => ({
             id: d.id, uid: d.get("uid"), name: d.get("name"), text: d.get("text") || "",
             image: d.get("image") || "", ts: ms(d)

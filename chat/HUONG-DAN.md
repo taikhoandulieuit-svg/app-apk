@@ -24,7 +24,7 @@
 - Bấm vào tin nhắn của mình để xóa. Quản lý xóa được mọi tin.
 
 ## Giới hạn của bản này
-- **Không có thông báo đẩy**: phải mở app mới thấy tin mới. (Thêm thông báo đẩy cần thêm bước riêng và gói Firebase trả phí.)
+- **Không có thông báo đẩy khi app đã đóng.** App chỉ báo tin mới (số tin chưa đọc, âm báo, banner, thông báo trình duyệt trên máy tính) khi đang mở, kể cả ở nền trên máy tính. (Thông báo đẩy thật cần thêm bước riêng và gói Firebase trả phí.)
 - Chỉ gửi **ảnh** (tự thu nhỏ), chưa gửi file PDF/Excel. Chưa có chat riêng 1-1, chưa gọi điện.
 - Quên mật khẩu: quản lý phải xóa tài khoản đó trong Firebase Console (Authentication > Users) và Firestore (users), người đó đăng ký lại.
 - Gói miễn phí của Firebase (Spark) đủ cho 30–50 người nhắn tin bình thường. Nếu vượt hạn mức trong ngày, app sẽ báo lỗi cho đến hôm sau.

@@ -12,6 +12,7 @@ function el(tag, cls, text) {
 }
 
 let profile = null, rooms = [], current = null, mode = "login", madeDefault = false;
+let latest = {}, stopLatest = {}, lastBeep = 0, audioCtx = null, toastTimer = 0;
 let stopProfile = null, stopRooms = null, stopMsgs = null, stopUsers = null;
 const call = f => { if (f) f(); return null; };
 
@@ -66,7 +67,10 @@ async function submitAuth() {
 function resetSession() {
   stopProfile = call(stopProfile); stopRooms = call(stopRooms);
   stopMsgs = call(stopMsgs); stopUsers = call(stopUsers);
+  Object.keys(stopLatest).forEach(id => stopLatest[id]());
+  stopLatest = {}; latest = {};
   profile = null; rooms = []; current = null; madeDefault = false;
+  updateBadge();
 }
 function onUser(u) {
   resetSession();
@@ -80,6 +84,7 @@ function onUser(u) {
     profile = p;
     if (!p.approved) {
       stopRooms = call(stopRooms); stopMsgs = call(stopMsgs); stopUsers = call(stopUsers); current = null;
+      Object.keys(stopLatest).forEach(id => stopLatest[id]()); stopLatest = {}; latest = {}; rooms = [];
       $("waitName").textContent = p.name;
       show("wait");
       return;
@@ -96,6 +101,7 @@ function startRooms() {
   stopRooms = B.watchRooms((list, fromCache, err) => {
     if (err) { $("roomHint").textContent = "Không tải được nhóm: " + errText(err); return; }
     rooms = list;
+    syncLatest();
     renderRooms();
     // Quản lý tạo sẵn nhóm chung khi chưa có nhóm nào (chỉ làm khi đã có dữ liệu từ máy chủ)
     if (!fromCache && !rooms.length && isAdmin() && !madeDefault) {
@@ -104,10 +110,113 @@ function startRooms() {
     }
   });
 }
+// ---------- Báo tin mới (khi đang mở app) ----------
+const readKey = rid => "cc-read-" + profile.uid + "-" + rid;
+function readAt(rid) {
+  try { const v = localStorage.getItem(readKey(rid)); return v === null ? null : Number(v); } catch (e) { return null; }
+}
+function setReadAt(rid, t) { try { localStorage.setItem(readKey(rid), String(t)); } catch (e) {} }
+const lastMsg = rid => { const l = latest[rid]; return l && l.length ? l[l.length - 1] : null; };
+function unreadCount(rid) {
+  const t = readAt(rid) || 0;
+  return (latest[rid] || []).filter(m => m.uid !== profile.uid && m.ts > t).length;
+}
+function markRead(rid) {
+  const m = lastMsg(rid);
+  if (m && m.ts > (readAt(rid) || 0)) setReadAt(rid, m.ts);
+}
+function previewOf(m) {
+  const who = m.uid === profile.uid ? "Bạn" : m.name;
+  const body = m.image && !m.text ? "📷 Ảnh" : m.text.replace(/https:\/\/meet\.jit\.si\S*/g, "").replace(/\s+/g, " ").trim();
+  return who + ": " + body;
+}
+function updateBadge() {
+  const total = profile ? rooms.reduce((a, r) => a + unreadCount(r.id), 0) : 0;
+  document.title = (total ? "(" + total + ") " : "") + "Chat Công Ty";
+  try {
+    if (navigator.setAppBadge) (total ? navigator.setAppBadge(total) : navigator.clearAppBadge()).catch(() => {});
+  } catch (e) {}
+}
+function unlockAudio() {
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+  } catch (e) {}
+}
+function beep() {
+  if (!audioCtx || audioCtx.state !== "running" || Date.now() - lastBeep < 1500) return;
+  lastBeep = Date.now();
+  const t = audioCtx.currentTime;
+  [[880, 0], [1175, 0.13]].forEach(([f, d]) => {
+    const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+    o.type = "sine"; o.frequency.value = f;
+    g.gain.setValueAtTime(0.0001, t + d);
+    g.gain.exponentialRampToValueAtTime(0.15, t + d + 0.02);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + d + 0.2);
+    o.connect(g); g.connect(audioCtx.destination);
+    o.start(t + d); o.stop(t + d + 0.22);
+  });
+  try { if (navigator.vibrate) navigator.vibrate(150); } catch (e) {}
+}
+async function systemNotify(title, body, rid) {
+  try {
+    if (!("Notification" in window) || Notification.permission !== "granted") return;
+    const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration();
+    if (reg && reg.showNotification) reg.showNotification(title, { body, tag: rid, icon: "icon-192.png" });
+    else new Notification(title, { body, tag: rid });
+  } catch (e) {}
+}
+function showToast(title, body, room) {
+  const t = $("toast");
+  t.replaceChildren(el("b", "", title), el("span", "", body));
+  t.classList.add("on");
+  t.onclick = () => { t.classList.remove("on"); if (profile) openRoom(room); };
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove("on"), 4500);
+}
+function notifyNew(r, list, prev) {
+  const seen = new Set(prev.map(m => m.id));
+  const t = readAt(r.id) || 0;
+  const fresh = list.filter(m => !seen.has(m.id) && m.uid !== profile.uid && m.ts > t);
+  if (!fresh.length) return;
+  if (current && current.id === r.id && document.visibilityState === "visible") return; // đang xem nhóm này
+  const m = fresh[fresh.length - 1];
+  const body = previewOf(m).replace(/^[^:]*: /, "");
+  beep();
+  if (document.visibilityState === "hidden") systemNotify(m.name + " · " + r.name, body, r.id);
+  else showToast(m.name + " · " + r.name, body, r);
+}
+// Mỗi nhóm nghe thêm vài tin mới nhất để đếm tin chưa đọc (ít tốn lượt đọc)
+function syncLatest() {
+  const ids = new Set(rooms.map(r => r.id));
+  Object.keys(stopLatest).forEach(id => { if (!ids.has(id)) { stopLatest[id](); delete stopLatest[id]; delete latest[id]; } });
+  rooms.forEach(r => {
+    if (stopLatest[r.id]) return;
+    const started = Date.now();
+    stopLatest[r.id] = B.watchMessages(r.id, (list, err) => {
+      if (err || !profile) return;
+      const prev = latest[r.id];
+      latest[r.id] = list;
+      if (readAt(r.id) === null) setReadAt(r.id, Date.now()); // lần đầu: coi như đã đọc tin cũ
+      // 4 giây đầu là lúc tải dữ liệu cũ, không báo
+      if (prev && Date.now() - started > 4000) notifyNew(r, list, prev);
+      if (current && current.id === r.id && document.visibilityState === "visible") markRead(r.id);
+      renderRooms();
+      updateBadge();
+    }, 15);
+  });
+}
+const roomOrder = (a, b) => ((lastMsg(b.id) || { ts: 0 }).ts - (lastMsg(a.id) || { ts: 0 }).ts) || a.name.localeCompare(b.name, "vi");
 function renderRooms() {
-  $("roomList").replaceChildren(...rooms.map(r => {
-    const b = el("button", "room");
-    b.append(el("span", "av", (r.name[0] || "?").toUpperCase()), el("span", "nm", r.name));
+  $("roomList").replaceChildren(...[...rooms].sort(roomOrder).map(r => {
+    const n = profile ? unreadCount(r.id) : 0;
+    const b = el("button", "room" + (n ? " unread" : ""));
+    const nm = el("div", "nm");
+    nm.append(el("div", "t", r.name));
+    const m = lastMsg(r.id);
+    if (m) nm.append(el("div", "sub", previewOf(m)));
+    b.append(el("span", "av", (r.name[0] || "?").toUpperCase()), nm);
+    if (n) b.append(el("span", "badge", n >= 15 ? "15+" : String(n)));
     b.onclick = () => openRoom(r);
     return b;
   }));
@@ -122,6 +231,8 @@ function renderRooms() {
 // ---------- Phòng chat ----------
 function openRoom(r) {
   current = r;
+  markRead(r.id); updateBadge(); renderRooms();
+  $("toast").classList.remove("on");
   $("chatTitle").textContent = r.name;
   $("msgs").replaceChildren();
   $("text").value = "";
@@ -275,7 +386,7 @@ async function addRoom() {
 // Nút Back của điện thoại: trả true nếu app đã tự xử lý
 window.goBack = function () {
   if ($("lightbox").classList.contains("on")) { $("lightbox").classList.remove("on"); return true; }
-  if ($("v-chat").classList.contains("on")) { stopMsgs = call(stopMsgs); current = null; show("rooms"); return true; }
+  if ($("v-chat").classList.contains("on")) { stopMsgs = call(stopMsgs); current = null; show("rooms"); renderRooms(); updateBadge(); return true; }
   if ($("v-admin").classList.contains("on")) { stopUsers = call(stopUsers); show("rooms"); return true; }
   return false;
 };
@@ -305,6 +416,16 @@ else {
   $("pick").onclick = () => $("file").click();
   $("file").onchange = e => { const f = e.target.files[0]; e.target.value = ""; sendImage(f); };
   $("lightbox").onclick = () => $("lightbox").classList.remove("on");
+  ["pointerdown", "keydown"].forEach(ev => addEventListener(ev, unlockAudio, { passive: true }));
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible" && profile && current) { markRead(current.id); renderRooms(); updateBadge(); }
+  });
+  // Nút bật thông báo của trình duyệt (chỉ hiện khi trình duyệt hỗ trợ và chưa hỏi)
+  const canAsk = () => "Notification" in window && Notification.permission === "default";
+  $("notifCard").style.display = canAsk() ? "" : "none";
+  $("notifOn").onclick = () => {
+    try { Promise.resolve(Notification.requestPermission()).then(() => { $("notifCard").style.display = canAsk() ? "" : "none"; }); } catch (e) {}
+  };
   setMode("login");
   show("loading");
   B.onAuth(onUser);
