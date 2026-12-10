@@ -264,6 +264,12 @@ else {
   $("newRoom").onkeydown = e => { if (e.key === "Enter") addRoom(); };
   $("text").oninput = () => { updateSend(); autosize(); };
   $("send").onclick = sendText;
+  // Máy tính: Enter gửi tin, Shift+Enter xuống dòng (không gửi khi đang gõ dấu tiếng Việt)
+  $("text").onkeydown = e => {
+    if (e.key === "Enter" && !e.shiftKey && !e.isComposing && window.matchMedia("(hover: hover)").matches) {
+      e.preventDefault(); sendText();
+    }
+  };
   $("pick").onclick = () => $("file").click();
   $("file").onchange = e => { const f = e.target.files[0]; e.target.value = ""; sendImage(f); };
   $("lightbox").onclick = () => $("lightbox").classList.remove("on");

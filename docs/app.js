@@ -1,0 +1,279 @@
+"use strict";
+const $ = id => document.getElementById(id);
+const B = window.Backend;
+const pad = n => String(n).padStart(2, "0");
+const hhmm = t => { const d = new Date(t); return pad(d.getHours()) + ":" + pad(d.getMinutes()); };
+const dayLabel = t => { const d = new Date(t); return pad(d.getDate()) + "/" + pad(d.getMonth() + 1) + "/" + d.getFullYear(); };
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+
+let profile = null, rooms = [], current = null, mode = "login", madeDefault = false;
+let stopProfile = null, stopRooms = null, stopMsgs = null, stopUsers = null;
+const call = f => { if (f) f(); return null; };
+
+function show(name) {
+  document.querySelectorAll(".view").forEach(v => v.classList.toggle("on", v.id === "v-" + name));
+}
+const isAdmin = () => !!profile && profile.approved && profile.role === "admin";
+
+function errText(e) {
+  const c = (e && e.code) || "";
+  if (/invalid-credential|wrong-password|user-not-found|invalid-login/.test(c)) return "Sai số điện thoại hoặc mật khẩu.";
+  if (c.includes("email-already-in-use")) return "Số điện thoại này đã đăng ký. Hãy đăng nhập.";
+  if (c.includes("weak-password")) return "Mật khẩu cần từ 6 ký tự.";
+  if (c.includes("network")) return "Không có mạng, thử lại sau.";
+  if (c.includes("too-many")) return "Thử quá nhiều lần, hãy đợi vài phút.";
+  if (c.includes("permission-denied")) return "Bạn chưa có quyền làm việc này.";
+  if (c.includes("operation-not-allowed")) return "Chưa bật đăng nhập Email/Password trong Firebase.";
+  return "Có lỗi, thử lại. (" + (c || (e && e.message) || "không rõ") + ")";
+}
+
+// ---------- Đăng nhập / đăng ký ----------
+function setMode(m) {
+  mode = m;
+  $("authTitle").textContent = m === "login" ? "Đăng nhập" : "Đăng ký tài khoản";
+  $("nameWrap").style.display = m === "login" ? "none" : "block";
+  $("aGo").textContent = m === "login" ? "Đăng nhập" : "Đăng ký";
+  $("aSwitch").textContent = m === "login" ? "Chưa có tài khoản? Đăng ký" : "Đã có tài khoản? Đăng nhập";
+  $("aPass").autocomplete = m === "login" ? "current-password" : "new-password";
+  $("aErr").textContent = "";
+}
+async function submitAuth() {
+  const phone = $("aPhone").value.replace(/\D/g, "");
+  const name = $("aName").value.trim();
+  const pass = $("aPass").value;
+  if (phone.length < 9 || phone.length > 12) { $("aErr").textContent = "Số điện thoại chưa đúng."; return; }
+  if (mode === "register" && name.length < 2) { $("aErr").textContent = "Hãy nhập họ tên."; return; }
+  if (pass.length < 6) { $("aErr").textContent = "Mật khẩu cần từ 6 ký tự."; return; }
+  $("aErr").textContent = "";
+  $("aGo").disabled = true;
+  try {
+    if (mode === "register") await B.register(phone, name, pass);
+    else await B.login(phone, pass);
+    $("aPass").value = "";
+  } catch (e) {
+    $("aErr").textContent = errText(e);
+  } finally {
+    $("aGo").disabled = false;
+  }
+}
+
+// ---------- Trạng thái đăng nhập ----------
+function resetSession() {
+  stopProfile = call(stopProfile); stopRooms = call(stopRooms);
+  stopMsgs = call(stopMsgs); stopUsers = call(stopUsers);
+  profile = null; rooms = []; current = null; madeDefault = false;
+}
+function onUser(u) {
+  resetSession();
+  if (!u) { setMode("login"); show("auth"); return; }
+  $("loadMsg").textContent = "Đang tải…";
+  show("loading");
+  stopProfile = B.watchProfile(u.uid, (p, err) => {
+    if (err) { $("loadMsg").textContent = "Không tải được hồ sơ: " + errText(err); show("loading"); return; }
+    if (!p) { show("loading"); return; } // hồ sơ đang được tạo sau khi đăng ký
+    const wasApproved = profile && profile.approved;
+    profile = p;
+    if (!p.approved) {
+      stopRooms = call(stopRooms); stopMsgs = call(stopMsgs); stopUsers = call(stopUsers); current = null;
+      $("waitName").textContent = p.name;
+      show("wait");
+      return;
+    }
+    $("hello").textContent = "Xin chào, " + p.name + (isAdmin() ? " (quản lý)" : "");
+    $("goAdmin").style.display = isAdmin() ? "" : "none";
+    if (!wasApproved) { startRooms(); if (!current) show("rooms"); }
+  });
+}
+
+// ---------- Danh sách nhóm ----------
+function startRooms() {
+  stopRooms = call(stopRooms);
+  stopRooms = B.watchRooms((list, fromCache, err) => {
+    if (err) { $("roomHint").textContent = "Không tải được nhóm: " + errText(err); return; }
+    rooms = list;
+    renderRooms();
+    // Quản lý tạo sẵn nhóm chung khi chưa có nhóm nào (chỉ làm khi đã có dữ liệu từ máy chủ)
+    if (!fromCache && !rooms.length && isAdmin() && !madeDefault) {
+      madeDefault = true;
+      B.createRoom("Cả công ty", "chung").catch(() => {});
+    }
+  });
+}
+function renderRooms() {
+  $("roomList").replaceChildren(...rooms.map(r => {
+    const b = el("button", "room");
+    b.append(el("span", "av", (r.name[0] || "?").toUpperCase()), el("span", "nm", r.name));
+    b.onclick = () => openRoom(r);
+    return b;
+  }));
+  $("roomHint").textContent = rooms.length ? "" :
+    (isAdmin() ? "Chưa có nhóm nào. Vào Quản lý để tạo nhóm." : "Chưa có nhóm nào. Báo quản lý tạo nhóm.");
+  if (current) {
+    const r = rooms.find(x => x.id === current.id);
+    if (r) $("chatTitle").textContent = r.name;
+  }
+}
+
+// ---------- Phòng chat ----------
+function openRoom(r) {
+  current = r;
+  $("chatTitle").textContent = r.name;
+  $("msgs").replaceChildren();
+  $("text").value = "";
+  updateSend();
+  show("chat");
+  stopMsgs = call(stopMsgs);
+  stopMsgs = B.watchMessages(r.id, (list, err) => {
+    if (err) { $("msgs").replaceChildren(el("div", "day", "Không tải được tin: " + errText(err))); return; }
+    renderMsgs(list);
+  });
+}
+function safeImage(src) { return /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(src); }
+function renderMsgs(list) {
+  const box = $("msgs");
+  const nearEnd = box.scrollHeight - box.scrollTop - box.clientHeight < 120;
+  const last = list[list.length - 1];
+  let prevDay = "";
+  const nodes = [];
+  list.forEach(m => {
+    const dl = dayLabel(m.ts);
+    if (dl !== prevDay) { nodes.push(el("div", "day", dl)); prevDay = dl; }
+    const mine = m.uid === profile.uid;
+    const d = el("div", "m" + (mine ? " me" : ""));
+    if (!mine) d.append(el("div", "who", m.name));
+    if (m.image && safeImage(m.image)) {
+      const img = el("img"); img.src = m.image; img.alt = "Ảnh";
+      img.onclick = e => { e.stopPropagation(); $("lightbox").firstElementChild.src = m.image; $("lightbox").classList.add("on"); };
+      d.append(img);
+    }
+    if (m.text) d.append(el("div", "tx", m.text));
+    d.append(el("div", "tm", hhmm(m.ts)));
+    if (mine || isAdmin()) d.onclick = () => {
+      if (confirm("Xóa tin nhắn này?")) B.deleteMessage(current.id, m.id).catch(e => alert(errText(e)));
+    };
+    nodes.push(d);
+  });
+  box.replaceChildren(...nodes);
+  if (nearEnd || (last && last.uid === profile.uid)) box.scrollTop = box.scrollHeight;
+}
+function updateSend() { $("send").disabled = !$("text").value.trim(); }
+async function sendText() {
+  const text = $("text").value.trim();
+  if (!text || !current) return;
+  $("text").value = ""; updateSend(); autosize();
+  try { await B.send(current.id, profile, text, ""); }
+  catch (e) { $("text").value = text; updateSend(); alert("Không gửi được: " + errText(e)); }
+}
+function autosize() { const t = $("text"); t.style.height = "auto"; t.style.height = Math.min(t.scrollHeight, 110) + "px"; }
+
+// Thu nhỏ ảnh để lưu gọn trong tin nhắn (không cần Firebase Storage trả phí)
+function shrink(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => {
+      URL.revokeObjectURL(url);
+      const k = Math.min(1, 1024 / Math.max(img.width, img.height));
+      const c = document.createElement("canvas");
+      c.width = Math.max(1, Math.round(img.width * k));
+      c.height = Math.max(1, Math.round(img.height * k));
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      for (let q = 0.75; q >= 0.3; q -= 0.15) {
+        const out = c.toDataURL("image/jpeg", q);
+        if (out.length < 600000) return resolve(out);
+      }
+      reject(new Error("Ảnh quá lớn"));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("Không đọc được ảnh")); };
+    img.src = url;
+  });
+}
+async function sendImage(file) {
+  if (!file || !current) return;
+  $("pick").disabled = true;
+  try {
+    const data = await shrink(file);
+    await B.send(current.id, profile, $("text").value.trim(), data);
+    $("text").value = ""; updateSend(); autosize();
+  } catch (e) {
+    alert("Không gửi được ảnh: " + (e.code ? errText(e) : e.message));
+  } finally { $("pick").disabled = false; }
+}
+
+// ---------- Quản lý ----------
+function openAdmin() {
+  show("admin");
+  stopUsers = call(stopUsers);
+  stopUsers = B.watchUsers((list, err) => {
+    if (err) { $("users").textContent = "Không tải được: " + errText(err); return; }
+    list.sort((a, b) => (a.approved - b.approved) || a.name.localeCompare(b.name, "vi"));
+    $("users").replaceChildren(...list.map(u => {
+      const row = el("div", "urow");
+      const info = el("div", "info");
+      info.append(el("div", "", u.name + (u.role === "admin" ? " · quản lý" : "")), el("div", "muted", u.phone));
+      row.append(info);
+      if (!u.approved) row.append(el("span", "tag", "chờ duyệt"));
+      if (u.uid !== profile.uid) {
+        const act = (label, patch, cls) => {
+          const b = el("button", cls, label);
+          b.onclick = () => B.updateUser(u.uid, patch).catch(e => alert(errText(e)));
+          row.append(b);
+        };
+        if (!u.approved) act("Duyệt", { approved: true }, "ok");
+        else {
+          act("Khóa", { approved: false });
+          act(u.role === "admin" ? "Bỏ quản lý" : "Đặt làm quản lý", { role: u.role === "admin" ? "member" : "admin" });
+        }
+      }
+      return row;
+    }));
+  });
+}
+async function addRoom() {
+  const name = $("newRoom").value.trim();
+  if (!name) return;
+  $("roomErr").textContent = "";
+  try { await B.createRoom(name); $("newRoom").value = ""; }
+  catch (e) { $("roomErr").textContent = errText(e); }
+}
+
+// Nút Back của điện thoại: trả true nếu app đã tự xử lý
+window.goBack = function () {
+  if ($("lightbox").classList.contains("on")) { $("lightbox").classList.remove("on"); return true; }
+  if ($("v-chat").classList.contains("on")) { stopMsgs = call(stopMsgs); current = null; show("rooms"); return true; }
+  if ($("v-admin").classList.contains("on")) { stopUsers = call(stopUsers); show("rooms"); return true; }
+  return false;
+};
+
+// ---------- Khởi động ----------
+if (!B) show("setup");
+else {
+  $("aGo").onclick = submitAuth;
+  $("aPass").onkeydown = e => { if (e.key === "Enter") submitAuth(); };
+  $("aSwitch").onclick = () => setMode(mode === "login" ? "register" : "login");
+  ["loadOut", "waitOut", "roomsOut"].forEach(id => $(id).onclick = () => B.logout());
+  $("goAdmin").onclick = openAdmin;
+  $("adminBack").onclick = () => window.goBack();
+  $("chatBack").onclick = () => window.goBack();
+  $("addRoom").onclick = addRoom;
+  $("newRoom").onkeydown = e => { if (e.key === "Enter") addRoom(); };
+  $("text").oninput = () => { updateSend(); autosize(); };
+  $("send").onclick = sendText;
+  // Máy tính: Enter gửi tin, Shift+Enter xuống dòng (không gửi khi đang gõ dấu tiếng Việt)
+  $("text").onkeydown = e => {
+    if (e.key === "Enter" && !e.shiftKey && !e.isComposing && window.matchMedia("(hover: hover)").matches) {
+      e.preventDefault(); sendText();
+    }
+  };
+  $("pick").onclick = () => $("file").click();
+  $("file").onchange = e => { const f = e.target.files[0]; e.target.value = ""; sendImage(f); };
+  $("lightbox").onclick = () => $("lightbox").classList.remove("on");
+  setMode("login");
+  show("loading");
+  B.onAuth(onUser);
+}
