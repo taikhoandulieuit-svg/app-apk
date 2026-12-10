@@ -28,3 +28,10 @@
 - Chỉ gửi **ảnh** (tự thu nhỏ), chưa gửi file PDF/Excel. Chưa có chat riêng 1-1, chưa gọi điện.
 - Quên mật khẩu: quản lý phải xóa tài khoản đó trong Firebase Console (Authentication > Users) và Firestore (users), người đó đăng ký lại.
 - Gói miễn phí của Firebase (Spark) đủ cho 30–50 người nhắn tin bình thường. Nếu vượt hạn mức trong ngày, app sẽ báo lỗi cho đến hôm sau.
+
+## Gọi thoại / gọi video
+- Trong phòng chat bấm 📞 (thoại) hoặc 🎥 (video). App tạo một phòng họp riêng trên Jitsi Meet (miễn phí) và gửi nút **Tham gia cuộc gọi** vào nhóm.
+- Người nhận phải mở app mới thấy lời mời (chưa có thông báo đẩy), nên hãy nhắn hoặc nhắc trước khi gọi.
+- Trên điện thoại nên cài thêm app **Jitsi Meet** (miễn phí, trên Google Play và App Store) để tham gia mượt hơn. Máy tính chỉ cần trình duyệt.
+- Chỉ link của meet.jit.si mới thành nút bấm; link khác trong tin nhắn vẫn là chữ thường.
+- Không gửi link cuộc gọi ra ngoài công ty: ai có link đều vào được.

@@ -151,7 +151,7 @@ function renderMsgs(list) {
       img.onclick = e => { e.stopPropagation(); $("lightbox").firstElementChild.src = m.image; $("lightbox").classList.add("on"); };
       d.append(img);
     }
-    if (m.text) d.append(el("div", "tx", m.text));
+    if (m.text) d.append(richText(m.text));
     d.append(el("div", "tm", hhmm(m.ts)));
     if (mine || isAdmin()) d.onclick = () => {
       if (confirm("Xóa tin nhắn này?")) B.deleteMessage(current.id, m.id).catch(e => alert(errText(e)));
@@ -160,6 +160,36 @@ function renderMsgs(list) {
   });
   box.replaceChildren(...nodes);
   if (nearEnd || (last && last.uid === profile.uid)) box.scrollTop = box.scrollHeight;
+}
+// Chỉ biến thành nút bấm các đường link cuộc gọi Jitsi, mọi link khác vẫn là chữ thường
+const CALL_URL = /https:\/\/meet\.jit\.si\/[A-Za-z0-9_-]{8,80}(?:#[A-Za-z0-9_.=&-]*)?/g;
+function richText(text) {
+  const box = el("div", "tx");
+  let last = 0, m;
+  CALL_URL.lastIndex = 0;
+  while ((m = CALL_URL.exec(text))) {
+    if (m.index > last) box.append(text.slice(last, m.index));
+    const a = el("a", "call", "Tham gia cuộc gọi");
+    a.href = m[0]; a.target = "_blank"; a.rel = "noopener noreferrer";
+    a.onclick = e => e.stopPropagation(); // không bật hộp thoại xóa tin
+    box.append(a);
+    last = m.index + m[0].length;
+  }
+  if (last < text.length) box.append(text.slice(last));
+  return box;
+}
+async function startCall(video) {
+  if (!current) return;
+  const kind = video ? "video" : "thoại";
+  if (!confirm(`Bắt đầu cuộc gọi ${kind} cho nhóm "${current.name}"? Mọi người trong nhóm sẽ thấy nút để tham gia.`)) return;
+  const bytes = new Uint8Array(10);
+  crypto.getRandomValues(bytes);
+  const id = Array.from(bytes, b => (b % 36).toString(36)).join("");
+  const url = `https://meet.jit.si/ChatCongTy-${id}#config.startWithVideoMuted=${video ? "false" : "true"}`;
+  window.open(url, "_blank", "noopener"); // mở ngay khi bấm để trình duyệt không chặn
+  try {
+    await B.send(current.id, profile, (video ? "🎥 Cuộc gọi video" : "📞 Cuộc gọi thoại") + " do " + profile.name + " mở:\n" + url, "");
+  } catch (e) { alert("Đã mở cuộc gọi nhưng không gửi được lời mời vào nhóm: " + errText(e)); }
 }
 function updateSend() { $("send").disabled = !$("text").value.trim(); }
 async function sendText() {
@@ -264,6 +294,8 @@ else {
   $("newRoom").onkeydown = e => { if (e.key === "Enter") addRoom(); };
   $("text").oninput = () => { updateSend(); autosize(); };
   $("send").onclick = sendText;
+  $("callVoice").onclick = () => startCall(false);
+  $("callVideo").onclick = () => startCall(true);
   // Máy tính: Enter gửi tin, Shift+Enter xuống dòng (không gửi khi đang gõ dấu tiếng Việt)
   $("text").onkeydown = e => {
     if (e.key === "Enter" && !e.shiftKey && !e.isComposing && window.matchMedia("(hover: hover)").matches) {

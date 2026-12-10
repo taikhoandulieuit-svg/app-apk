@@ -49,7 +49,13 @@ public class MainActivity extends Activity {
 
             @Override
             public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
-                return !HOST.equals(r.getUrl().getHost()); // chặn chuyển sang trang lạ
+                Uri u = r.getUrl();
+                if (HOST.equals(u.getHost())) return false;
+                // Chỉ cho mở link cuộc gọi Jitsi (bằng app Jitsi Meet hoặc trình duyệt); chặn mọi trang lạ khác
+                if ("https".equals(u.getScheme()) && "meet.jit.si".equals(u.getHost())) {
+                    try { startActivity(new Intent(Intent.ACTION_VIEW, u)); } catch (Exception e) { /* không có app mở link */ }
+                }
+                return true;
             }
         });
 
